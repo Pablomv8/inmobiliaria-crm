@@ -1,0 +1,6 @@
+Herramienta: image_gen integrada. Edición con IA a partir del flyer; no es un recorte exacto de píxeles.
+Referencia: sigo-apertura-concepto-v3.png
+Resultado: puerta-para-canva.png
+
+Prompt:
+Edit the attached flyer. Extract ONLY the photographic horizontal strip depicting the open wooden front door, potted olive plant and sunlit entrance (roughly y=858 through y=1234 in the 1054x1490 flyer). Deliver that photograph alone, edge to edge, as a clean standalone high resolution landscape image for use in Canva. Preserve the composition and details as faithfully as possible: honey oak paneled door on right with dark metal handle near center, open doorway and bright softly blurred entry in middle, olive plant in textured white pot on left, warm natural sunlight. Keep the original wide approximately 2.8:1 framing. Remove ALL typography, logo, white flyer margins, colored bars and graphic design. No added elements, no text, no watermark. This is an extraction of the existing photographic scene, not a new advertising layout.
