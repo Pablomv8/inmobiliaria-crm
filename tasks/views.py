@@ -165,6 +165,7 @@ class StreetMapContextMixin:
                     "properties": {
                         "id": str(street.pk),
                         "name": street.name,
+                        "municipality": street.municipality,
                     },
                     "geometry": street.geometry,
                 }
@@ -173,6 +174,9 @@ class StreetMapContextMixin:
             ],
         }
         context["street_count"] = streets.count()
+        context["street_municipalities"] = list(streets.order_by("municipality").values_list("municipality", flat=True).distinct())
+        # Include streets without geometry so the list filter works for every row.
+        context["street_municipality_by_id"] = {str(street.pk): street.municipality for street in streets}
         return context
 
 

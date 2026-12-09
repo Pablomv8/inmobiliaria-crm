@@ -29,7 +29,8 @@ import mimetypes
 
 
 from django.db.models import Q
-from .geocoding import geocode_address, is_arcos_de_la_frontera
+from .geocoding import geocode_address
+from config.municipalities import MUNICIPALITIES, get_municipality, is_supported_municipality
 
 ADDRESS_FIELDS = {"street", "number", "postal_code", "city", "province"}
 COORDINATE_FIELDS = {"latitude", "longitude"}
@@ -39,6 +40,7 @@ def property_form_context(form, title):
     return {
         "form": form,
         "title": title,
+        "municipalities": list(MUNICIPALITIES.values()),
     }
 
 
@@ -50,8 +52,11 @@ def property_address_suggestions(request):
         return JsonResponse({"suggestions": []})
 
     Street = apps.get_model("tasks", "Street")
+    municipality = get_municipality(request.GET.get("city", "Arcos de la Frontera"))
+    if not municipality:
+        return JsonResponse({"suggestions": []})
     streets = Street.objects.filter(
-        municipality="Arcos de la Frontera",
+        municipality=municipality["name"],
         name__icontains=query,
     ).order_by("name")[:8]
     return JsonResponse({
@@ -60,7 +65,7 @@ def property_address_suggestions(request):
                 "label": street.name,
                 "street": street.name,
                 "city": street.municipality,
-                "province": "Cádiz",
+                "province": municipality["province"],
             }
             for street in streets
         ],
@@ -88,7 +93,7 @@ def apply_automatic_geocoding(form, property_obj, creating=False):
         (creating or address_changed)
         and not manually_positioned
         and not has_coordinates
-        and is_arcos_de_la_frontera(property_obj.city)
+        and is_supported_municipality(property_obj.city)
     )
     if not should_geocode:
         return None
@@ -289,7 +294,7 @@ def property_create(request):
                 )
             elif (
                 property_obj.latitude is None
-                and is_arcos_de_la_frontera(property_obj.city)
+                and is_supported_municipality(property_obj.city)
             ):
                 messages.warning(
                     request,
@@ -418,7 +423,7 @@ def property_update(request, pk):
             elif (
                 ADDRESS_FIELDS.intersection(form.changed_data)
                 and property_obj.latitude is None
-                and is_arcos_de_la_frontera(property_obj.city)
+                and is_supported_municipality(property_obj.city)
             ):
                 messages.warning(
                     request,
@@ -443,11 +448,11 @@ def property_update(request, pk):
 @require_POST
 def property_geocode(request):
     city = request.POST.get("city", "")
-    if not is_arcos_de_la_frontera(city):
+    if not is_supported_municipality(city):
         return JsonResponse(
             {
                 "success": False,
-                "message": "La localización automática está configurada para Arcos de la Frontera.",
+                "message": "La localización automática está disponible para Arcos de la Frontera y Las Cabezas de San Juan.",
             },
             status=400,
         )

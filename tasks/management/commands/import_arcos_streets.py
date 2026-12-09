@@ -19,6 +19,8 @@ out tags geom;
 
 class Command(BaseCommand):
     help = "Importa y actualiza las calles de Arcos de la Frontera desde OpenStreetMap."
+    municipality = "Arcos de la Frontera"
+    overpass_query = OVERPASS_QUERY
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -43,7 +45,7 @@ class Command(BaseCommand):
                 with options["file"].open(encoding="utf-8") as source:
                     payload = json.load(source)
             else:
-                body = urlencode({"data": OVERPASS_QUERY}).encode("utf-8")
+                body = urlencode({"data": self.overpass_query}).encode("utf-8")
                 request = Request(
                     options["endpoint"],
                     data=body,
@@ -57,17 +59,20 @@ class Command(BaseCommand):
         except (OSError, ValueError) as exc:
             raise CommandError(f"No se pudieron obtener las calles: {exc}") from exc
 
+        if not isinstance(payload, dict) or payload.get("remark"):
+            raise CommandError("La fuente devolvió una respuesta incompleta o inválida; no se ha modificado el catálogo.")
         rows = parse_overpass_streets(payload)
         if not rows:
             raise CommandError("La fuente no devolvió ninguna calle utilizable.")
 
         created, updated, removed = save_streets(
             rows,
+            municipality=self.municipality,
             prune=options["prune"],
         )
         self.stdout.write(
             self.style.SUCCESS(
-                f"Calles importadas: {created} nuevas, {updated} actualizadas"
+                f"{self.municipality}: {created} nuevas, {updated} actualizadas"
                 f" y {removed} eliminadas."
             )
         )

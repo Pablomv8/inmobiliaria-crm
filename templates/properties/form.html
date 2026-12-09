@@ -47,7 +47,7 @@
                     <label for="{{ form.street.id_for_label }}" class="mb-2 block text-sm font-semibold text-gray-700">Calle o vía</label>
                     {{ form.street }}
                     <div id="address-suggestions" role="listbox" class="absolute inset-x-0 top-full z-[1001] mt-1 hidden max-h-72 overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-xl"></div>
-                    <p id="address-search-help" class="mt-2 text-xs text-gray-500">Escribe al menos dos letras para buscar entre las calles de Arcos.</p>
+                    <p id="address-search-help" class="mt-2 text-xs text-gray-500">Selecciona la ciudad y escribe al menos dos letras de la calle.</p>
                     {% if form.street.errors %}<p class="mt-1 text-sm text-red-600">{{ form.street.errors.0 }}</p>{% endif %}
                 </div>
                 <div id="address-number-field">
@@ -80,6 +80,7 @@
                 <div>
                     <label for="{{ form.city.id_for_label }}" class="mb-2 block text-sm font-semibold text-gray-700">Ciudad</label>
                     {{ form.city }}
+                    <datalist id="catalog-municipalities">{% for municipality in municipalities %}<option value="{{ municipality.name }}">{{ municipality.province }}</option>{% endfor %}</datalist>
                     {% if form.city.errors %}<p class="mt-1 text-sm text-red-600">{{ form.city.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
@@ -199,6 +200,7 @@
 
 {% block extra_js %}
 <script src="{% static 'leaflet.js' %}"></script>
+{{ municipalities|json_script:"catalog-municipality-data" }}
 <script>
     const latitudeInput = document.getElementById('id_latitude');
     const longitudeInput = document.getElementById('id_longitude');
@@ -209,6 +211,16 @@
     const postalCodeInput = document.getElementById('id_postal_code');
     const cityInput = document.getElementById('id_city');
     const provinceInput = document.getElementById('id_province');
+    const municipalities = JSON.parse(document.getElementById('catalog-municipality-data').textContent);
+    cityInput.setAttribute('list', 'catalog-municipalities');
+    function selectedMunicipality() {
+        const city = cityInput.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('es').replace(/\s+/g, ' ');
+        return municipalities.find(item => item.aliases.includes(city));
+    }
+    function addressSearchHint() {
+        const municipality = selectedMunicipality();
+        return municipality ? `Escribe al menos dos letras para buscar calles de ${municipality.name}.` : 'El callejero está disponible para Arcos de la Frontera y Las Cabezas de San Juan. Puedes introducir otra dirección manualmente.';
+    }
     const blockInput = document.getElementById('id_block');
     const floorInput = document.getElementById('id_floor');
     const doorInput = document.getElementById('id_door');
@@ -322,11 +334,7 @@
             terreno: 'Puedes utilizar el número de portal o la referencia de la parcela.',
         }[propertyType] || 'Para este tipo de inmueble solo necesitamos la calle y el número.';
 
-        const normalizedCity = cityInput.value.trim().toLocaleLowerCase('es-ES');
-        postalCodeInput.required = isNewProperty && [
-            'arcos',
-            'arcos de la frontera',
-        ].includes(normalizedCity);
+        postalCodeInput.required = isNewProperty && Boolean(selectedMunicipality());
     }
 
     function closeAddressSuggestions() {
@@ -360,7 +368,7 @@
         updateAddressFields();
         closeAddressSuggestions();
         clearStoredLocation();
-        addressSearchHelp.textContent = 'Calle seleccionada del callejero de Arcos.';
+        addressSearchHelp.textContent = `Calle seleccionada del callejero de ${suggestion.city}.`;
         addressSearchHelp.className = 'mt-2 text-xs font-medium text-emerald-700';
         numberInput.focus();
         if (numberInput.value.trim()) locateAddress({automatic: true});
@@ -410,23 +418,26 @@
 
     async function searchAddressSuggestions() {
         const query = streetInput.value.trim();
-        if (query.length < 2) {
+        if (suggestionRequest) suggestionRequest.abort();
+        if (query.length < 2 || !selectedMunicipality()) {
             closeAddressSuggestions();
-            addressSearchHelp.textContent = 'Escribe al menos dos letras para buscar entre las calles de Arcos.';
+            addressSearchHelp.textContent = addressSearchHint();
             addressSearchHelp.className = 'mt-2 text-xs text-gray-500';
             return;
         }
 
-        if (suggestionRequest) suggestionRequest.abort();
         suggestionRequest = new AbortController();
+        const currentRequest = suggestionRequest;
         streetInput.setAttribute('aria-busy', 'true');
 
         try {
             const url = new URL("{% url 'property_address_suggestions' %}", window.location.origin);
             url.searchParams.set('q', query);
-            const response = await fetch(url, {signal: suggestionRequest.signal});
+            url.searchParams.set('city', cityInput.value);
+            const response = await fetch(url, {signal: currentRequest.signal});
             if (!response.ok) throw new Error('No se pudieron cargar las calles.');
             const data = await response.json();
+            if (currentRequest.signal.aborted || currentRequest !== suggestionRequest) return;
             renderAddressSuggestions(data.suggestions || []);
         } catch (error) {
             if (error.name !== 'AbortError') {
@@ -505,7 +516,20 @@
 
     addressInputs.forEach(input => input.addEventListener('input', clearStoredLocation));
     propertyTypeInput.addEventListener('change', updateAddressFields);
-    cityInput.addEventListener('input', updateAddressFields);
+    cityInput.addEventListener('input', () => {
+        updateAddressFields();
+        const municipality = selectedMunicipality();
+        if (municipality) {
+            provinceInput.value = municipality.province;
+            if (!latitudeInput.value && !longitudeInput.value) propertyMap.setView(municipality.center, 14);
+        }
+        if (suggestionRequest) suggestionRequest.abort();
+        closeAddressSuggestions();
+        addressSearchHelp.textContent = addressSearchHint();
+        addressSearchHelp.className = 'mt-2 text-xs text-gray-500';
+        window.clearTimeout(suggestionTimer);
+        // Search again when the user next types a street, avoiding stale results.
+    });
     streetInput.addEventListener('input', () => {
         window.clearTimeout(suggestionTimer);
         suggestionTimer = window.setTimeout(searchAddressSuggestions, 220);
@@ -531,5 +555,7 @@
         locateAddress({button: event.currentTarget});
     });
     updateAddressFields();
+    addressSearchHelp.textContent = addressSearchHint();
+    if (!hasInitialCoordinates && selectedMunicipality()) propertyMap.setView(selectedMunicipality().center, 14);
 </script>
 {% endblock %}

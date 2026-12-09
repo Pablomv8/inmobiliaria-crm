@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth import get_user_model
 from config.widgets import CRMDateInput, CRMDateTimeInput, CRMTimeInput
+from config.municipalities import MUNICIPALITIES
 
 from properties.models import Zone
 
@@ -110,8 +111,9 @@ class TaskForm(forms.ModelForm):
             self.fields["assigned_to"].widget = forms.HiddenInput()
         self.fields["zone"].queryset = Zone.objects.all().order_by("name")
         self.fields["streets"].queryset = Street.objects.filter(
-            municipality="Arcos de la Frontera",
-        ).order_by("name")
+            municipality__in=MUNICIPALITIES,
+        ).order_by("municipality", "name")
+        self.fields["streets"].label_from_instance = lambda street: f"{street.name} · {street.municipality}"
         self.fields["due_date"].input_formats = ["%Y-%m-%dT%H:%M"]
         self.fields["schedule_date"].required = False
         self.fields["start_time"].required = False

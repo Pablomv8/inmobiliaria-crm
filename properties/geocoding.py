@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.core.cache import cache
+from config.municipalities import get_municipality
 
 
 CARTOCIUDAD_URL = getattr(
@@ -204,8 +205,12 @@ def _geocode_with_nominatim(street, number, postal_code, city, province):
 
 
 def geocode_address(street, number, postal_code="", city="", province=""):
-    if not street or not number or not is_arcos_de_la_frontera(city):
+    municipality = get_municipality(city)
+    if not street or not number or not municipality:
         return None
+
+    city = municipality["name"]
+    province = municipality["province"]
 
     address = build_address(street, number, postal_code, city, province)
     cache_key = "property-geocoding:" + hashlib.sha256(

@@ -48,7 +48,7 @@
                     <h2 class="mt-2 text-2xl font-bold text-gray-900">Calles seleccionadas</h2>
                     <div class="mt-4 flex flex-wrap gap-2">
                         {% for street in task.streets.all %}
-                            <span class="rounded-full border border-orange-200 bg-white px-3 py-1.5 text-sm font-semibold text-orange-800"><i class="fa-solid fa-road mr-1.5"></i>{{ street.name }}</span>
+                            <span class="rounded-full border border-orange-200 bg-white px-3 py-1.5 text-sm font-semibold text-orange-800"><i class="fa-solid fa-road mr-1.5"></i>{{ street.name }} · {{ street.municipality }}</span>
                         {% empty %}
                             <span class="text-sm text-gray-600">No hay calles asociadas.</span>
                         {% endfor %}

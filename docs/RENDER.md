@@ -78,7 +78,7 @@ python manage.py seed_showcase --purge
 El comando antiguo `python manage.py seed` no debe utilizarse en producción porque
 elimina registros existentes y usa credenciales predecibles.
 
-## Importar las calles de Arcos sin conexión externa
+## Importar las calles de Arcos y Las Cabezas sin conexión externa
 
 La imagen incluye una instantánea validada del catálogo de calles para evitar que
 un fallo de conexión entre Render y Overpass bloquee la carga inicial. Desde
@@ -86,9 +86,12 @@ un fallo de conexión entre Render y Overpass bloquee la carga inicial. Desde
 
 ```bash
 python manage.py import_arcos_streets --file tasks/data/arcos_streets.json
+python manage.py import_las_cabezas_streets --file tasks/data/las_cabezas_streets.json
 ```
 
 El comando crea las calles que falten y actualiza las existentes sin duplicarlas.
+Cada comando modifica solo su municipio. El catálogo de Las Cabezas de San Juan
+contiene 386 calles agrupadas de OpenStreetMap y no requiere migraciones nuevas.
 La opción `--prune` debe reservarse para una sincronización deliberada, ya que
 también elimina del catálogo las calles ausentes en la instantánea.
 

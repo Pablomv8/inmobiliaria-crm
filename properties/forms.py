@@ -10,7 +10,7 @@ from config.validators import (
 from config.widgets import CRMDateInput
 from users.permissions import assignable_agents, can_manage_assignments
 
-from .geocoding import is_arcos_de_la_frontera
+from config.municipalities import get_municipality, is_supported_municipality
 from .models import Property, PropertyComment, Zone
 
 
@@ -64,7 +64,7 @@ class PropertyForm(forms.ModelForm):
             else self.initial.get("city", "Arcos de la Frontera")
         )
         self.fields["postal_code"].required = (
-            not self.instance.pk and is_arcos_de_la_frontera(selected_city)
+            not self.instance.pk and is_supported_municipality(selected_city)
         )
         self.fields["postal_code"].error_messages["required"] = (
             "Introduce el código postal del inmueble."
@@ -101,6 +101,10 @@ class PropertyForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        municipality = get_municipality(cleaned_data.get("city"))
+        if municipality:
+            cleaned_data["city"] = municipality["name"]
+            cleaned_data["province"] = municipality["province"]
         latitude = cleaned_data.get("latitude")
         longitude = cleaned_data.get("longitude")
         if (latitude is None) != (longitude is None):

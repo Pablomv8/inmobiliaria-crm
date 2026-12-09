@@ -63,7 +63,7 @@
                                 {% elif choice.data.value == "zone_sweep" %}
                                     Asigna a una persona el peinado comercial de una zona concreta.
                                 {% else %}
-                                    Selecciona en el mapa una batería concreta de calles de Arcos.
+                                    Selecciona en el mapa las calles de la localidad que quieras trabajar.
                                 {% endif %}
                             </span>
                         </span>
@@ -109,9 +109,17 @@
                 </div>
 
                 {% if street_count %}
+                    <div>
+                        <label for="street-municipality" class="mb-2 block text-sm font-semibold text-gray-700">Localidad</label>
+                        <select id="street-municipality" class="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900">
+                            {% for municipality in street_municipalities %}<option value="{{ municipality }}">{{ municipality }}</option>{% endfor %}
+                            <option value="">Todas las localidades</option>
+                        </select>
+                        <p class="mt-2 text-xs text-gray-500">Cambiar de localidad conserva las calles ya seleccionadas. El contador incluye todas las localidades.</p>
+                    </div>
                     <div class="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,0.8fr)]">
                         <div class="overflow-hidden rounded-2xl border border-gray-200 bg-gray-100">
-                            <div id="street-map" class="h-[28rem] w-full" aria-label="Mapa para seleccionar calles de Arcos de la Frontera"></div>
+                            <div id="street-map" class="h-[28rem] w-full" aria-label="Mapa para seleccionar calles por localidad"></div>
                         </div>
                         <div class="flex min-h-0 flex-col rounded-2xl border border-gray-200 bg-white p-4">
                             <label for="street-search" class="text-sm font-semibold text-gray-700">Buscar calle</label>
@@ -132,7 +140,7 @@
                 {% else %}
                     <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
                         <p class="font-bold">Todavía no hay calles cargadas.</p>
-                        <p class="mt-1">Ejecuta <code class="rounded bg-amber-100 px-1.5 py-0.5">python manage.py import_arcos_streets</code> para cargar el catálogo de Arcos de la Frontera.</p>
+                        <p class="mt-1">Carga el catálogo con <code>python manage.py import_arcos_streets</code> o <code>python manage.py import_las_cabezas_streets</code>.</p>
                     </div>
                     {% if form.streets.errors %}<p class="text-sm text-red-600">{{ form.streets.errors.0 }}</p>{% endif %}
                 {% endif %}
@@ -201,6 +209,7 @@
 {% block extra_js %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 {{ street_geojson|json_script:"street-geojson" }}
+{{ street_municipality_by_id|json_script:"street-municipality-by-id" }}
 <script>
     const typeInputs = document.querySelectorAll('input[name="task_type"]');
     const customFields = document.getElementById('custom-task-fields');
@@ -219,7 +228,36 @@
     const streetDataElement = document.getElementById('street-geojson');
     const streetData = streetDataElement ? JSON.parse(streetDataElement.textContent) : {type: 'FeatureCollection', features: []};
     const streetLayers = new Map();
+    const municipalitySelect = document.getElementById('street-municipality');
+    const municipalityById = JSON.parse(document.getElementById('street-municipality-by-id').textContent);
+    const selectedMunicipalities = new Set(streetCheckboxes.filter(item => item.checked).map(item => municipalityById[item.value]));
+    if (municipalitySelect && selectedMunicipalities.size) {
+        municipalitySelect.value = selectedMunicipalities.size === 1 ? [...selectedMunicipalities][0] : '';
+    }
     let streetMap = null;
+
+    function filterStreets(fitMap = false) {
+        const municipality = municipalitySelect?.value || '';
+        const query = (document.getElementById('street-search')?.value || '').trim().toLocaleLowerCase('es');
+        const visibleLayers = [];
+        streetCheckboxes.forEach(checkbox => {
+            const row = checkbox.closest('div');
+            const visible = (!municipality || municipalityById[checkbox.value] === municipality)
+                && (!query || row.textContent.toLocaleLowerCase('es').includes(query));
+            if (row) row.classList.toggle('hidden', !visible);
+            const layer = streetLayers.get(checkbox.value);
+            if (streetMap && layer) {
+                if (visible) {
+                    if (!streetMap.hasLayer(layer)) layer.addTo(streetMap);
+                    visibleLayers.push(layer);
+                } else if (streetMap.hasLayer(layer)) streetMap.removeLayer(layer);
+            }
+        });
+        if (fitMap && streetMap && visibleLayers.length) {
+            const bounds = L.featureGroup(visibleLayers).getBounds();
+            if (bounds.isValid()) streetMap.fitBounds(bounds, {padding: [16, 16], maxZoom: 16});
+        }
+    }
 
     function isStreetSelected(streetId) {
         const checkbox = streetCheckboxes.find(item => item.value === String(streetId));
@@ -257,7 +295,7 @@
                 const streetId = String(feature.properties.id);
                 streetLayers.set(streetId, layer);
                 const tooltip = document.createElement('span');
-                tooltip.textContent = feature.properties.name;
+                tooltip.textContent = `${feature.properties.name} · ${feature.properties.municipality}`;
                 layer.bindTooltip(tooltip);
                 layer.on('click', () => {
                     const checkbox = streetCheckboxes.find(item => item.value === streetId);
@@ -276,6 +314,7 @@
         }
         setTimeout(() => streetMap.invalidateSize(), 0);
         refreshStreetSelection();
+        filterStreets(true);
     }
 
     function updateTaskFields() {
@@ -297,7 +336,10 @@
         endTimeInput.required = isSweep;
         repeatDaysInput.required = isSweep;
 
-        if (isStreetSweep) ensureStreetMap();
+        if (isStreetSweep) {
+            ensureStreetMap();
+            if (streetMap) setTimeout(() => streetMap.invalidateSize(), 0);
+        }
 
         document.querySelectorAll('.task-type-card').forEach(card => {
             const radio = card.querySelector('input[type="radio"]');
@@ -311,16 +353,15 @@
         streetCheckboxes.forEach(checkbox => { checkbox.checked = false; });
         refreshStreetSelection();
     });
-    document.getElementById('street-search')?.addEventListener('input', event => {
-        const query = event.target.value.trim().toLocaleLowerCase('es');
-        streetCheckboxes.forEach(checkbox => {
-            const row = checkbox.closest('div');
-            if (row) row.classList.toggle('hidden', !row.textContent.toLocaleLowerCase('es').includes(query));
-        });
+    document.getElementById('street-search')?.addEventListener('input', () => filterStreets(true));
+    municipalitySelect?.addEventListener('change', () => {
+        document.getElementById('street-search').value = '';
+        filterStreets(true);
     });
 
     typeInputs.forEach(input => input.addEventListener('change', updateTaskFields));
     updateTaskFields();
     refreshStreetSelection();
+    filterStreets();
 </script>
 {% endblock %}
