@@ -1,0 +1,6 @@
+<div class="we-field{% if wide %} we-field-wide{% endif %}">
+  {{ field.label_tag }}
+  {{ field }}
+  {% if hint %}<p class="we-hint">{{ hint }}</p>{% endif %}
+  {{ field.errors }}
+</div>

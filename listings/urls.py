@@ -1,7 +1,11 @@
 from django.urls import path
 from . import views
+from .web_catalog import edit_publication, preview_image
 
 urlpatterns = [
+    path("<int:listing_id>/web/", edit_publication, name="listing_web_publication"),
+    path("web-preview/<uuid:publication_id>/", preview_image, name="listing_web_cover_preview"),
+    path("web-preview/<uuid:publication_id>/<uuid:photo_id>/", preview_image, name="listing_web_photo_preview"),
 
     path(
         "",

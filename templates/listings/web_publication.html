@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/web-publication.css' %}">{% endblock %}
+{% block content %}
+<section class="web-editor" aria-labelledby="editor-title">
+  <a class="we-back" href="{% url 'listing_detail' listing.pk %}">Volver al encargo</a>
+  <header class="we-header">
+    <div><h1 id="editor-title">Preparar anuncio web</h1><p>Encargo {{ listing.pk }} · {{ listing.get_listing_type_display }} · {{ listing.property.city }}</p></div>
+    {% if visible_online %}<span class="we-status" data-state="published">Publicado</span>
+    {% elif was_published %}<span class="we-status" data-state="unavailable">No visible</span>
+    {% else %}<span class="we-status">{% if saved %}Borrador{% else %}Sin publicar{% endif %}</span>{% endif %}
+  </header>
+
+  <div class="we-layout">
+    <form id="web-publication-form" method="post" enctype="multipart/form-data" class="we-form">
+      {% csrf_token %}
+      {% if form.errors or photos.total_error_count %}
+        <p class="we-alert" role="alert">Revisa los campos indicados antes de guardar. Si habías elegido fotos nuevas, vuelve a seleccionarlas.</p>
+      {% endif %}
+      {{ form.non_field_errors }}
+      <section class="we-panel" aria-labelledby="web-data">
+        <h2 id="web-data">Datos del anuncio</h2>
+        <p>Estos datos serán públicos. Usa una zona aproximada y evita incluir direcciones exactas o datos personales.</p>
+        <div class="we-field-grid">
+          {% include "listings/_web_field.html" with field=form.title wide=True hint="Ej. Casa luminosa con patio en Arcos" %}
+          {% include "listings/_web_field.html" with field=form.price %}
+          {% include "listings/_web_field.html" with field=form.city %}
+          {% include "listings/_web_field.html" with field=form.area_name wide=True hint="Ej. Centro o Barrio Bajo" %}
+          {% include "listings/_web_field.html" with field=form.description wide=True hint="Describe la distribución y lo que distingue al inmueble." %}
+        </div>
+      </section>
+
+      <section class="we-panel" aria-labelledby="web-photos">
+        <h2 id="web-photos">Fotografías</h2>
+        <p>La portada aparece en el catálogo. Puedes añadir hasta doce imágenes adicionales a la galería.</p>
+        <div class="we-upload">
+          {% if saved.cover %}<img class="we-thumb" src="{% url 'listing_web_cover_preview' saved.pk %}" width="144" height="96" alt="Portada guardada">{% endif %}
+          {% include "listings/_web_field.html" with field=form.cover hint="JPG, PNG o WebP · hasta 8 MB por imagen." %}
+        </div>
+        {{ photos.management_form }}
+        {{ photos.non_form_errors }}
+        <div class="we-gallery">
+          {% for photo in photos %}
+            <fieldset class="we-photo">
+              <legend>{% if photo.initial.image %}Foto guardada{% else %}Añadir foto{% endif %}</legend>
+              {% for hidden in photo.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+              {% if saved and photo.initial.image %}
+                <img class="we-thumb" src="{% url 'listing_web_photo_preview' saved.pk photo.instance.pk %}" width="144" height="96" loading="lazy" alt="Foto de galería">
+              {% endif %}
+              {{ photo.non_field_errors }}
+              {% include "listings/_web_field.html" with field=photo.image %}
+              {% include "listings/_web_field.html" with field=photo.caption hint="Describe lo que se ve en la foto." %}
+              {% if photo.initial.image %}<label class="we-check">{{ photo.DELETE }} <span>Quitar esta foto</span></label>{% endif %}
+            </fieldset>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="we-panel" aria-labelledby="web-visibility">
+        <h2 id="web-visibility">Visibilidad</h2>
+        <label class="we-check">{{ form.is_published }} <span><strong>Publicar en la web</strong><small>Si está desmarcado, se guarda como borrador.</small></span></label>
+        {{ form.is_published.errors }}
+        <label class="we-check">{{ form.featured }} <span><strong>Destacar en la portada</strong><small>Da prioridad al anuncio cuando esté publicado.</small></span></label>
+        {{ form.featured.errors }}
+        <div class="we-actions"><button class="we-primary" type="submit">Guardar anuncio</button><a href="{% url 'listing_detail' listing.pk %}">Volver al encargo</a></div>
+      </section>
+    </form>
+
+    <aside class="we-preview" aria-labelledby="web-preview">
+      <h2 id="web-preview">Vista previa de la tarjeta</h2>
+      <article class="we-card" data-publication-preview data-operation="{{ listing.listing_type }}">
+        <div class="we-card-photo">
+          <img data-preview-cover {% if saved.cover %}src="{% url 'listing_web_cover_preview' saved.pk %}"{% else %}hidden{% endif %} width="480" height="300" alt="Foto de portada del anuncio">
+          <span data-preview-placeholder {% if saved.cover %}hidden{% endif %}>Añade una foto de portada</span>
+          <span class="we-operation">{% if listing.listing_type == 'rent' %}En alquiler{% else %}En venta{% endif %}</span>
+        </div>
+        <div class="we-card-body">
+          <p data-preview-location>{{ form.city.value|default:'Localidad' }}{% if form.area_name.value %} · {{ form.area_name.value }}{% endif %}</p>
+          <h3 data-preview-title>{{ form.title.value|default:'Título del anuncio' }}</h3>
+          <p class="we-card-price" data-preview-price>Precio a indicar</p>
+        </div>
+      </article>
+      <p class="we-preview-note">Los cambios se aplican al guardar.</p>
+      {% if was_published %}
+        <form method="post" class="we-withdraw">{% csrf_token %}<button name="action" value="withdraw" type="submit">Retirar de la web</button></form>
+      {% endif %}
+    </aside>
+  </div>
+</section>
+{% endblock %}
+{% block extra_js %}<script src="{% static 'listings/web-publication.js' %}" defer></script>{% endblock %}

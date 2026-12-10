@@ -1,10 +1,12 @@
 from decimal import Decimal
+from uuid import uuid4
 
 from django.db import models
 from django.db import transaction
 from django.utils import timezone
 from django.core.validators import MinValueValidator
 from config.comment_audit import AuditedComment
+from config.validators import validate_property_image
 
 class Listing(models.Model):
 
@@ -180,6 +182,60 @@ class Listing(models.Model):
             result = super().delete(*args, **kwargs)
             property_obj.sync_status()
             return result
+
+
+def public_image_path(instance, filename):
+    return f"public-listings/{uuid4().hex}.jpg"
+
+
+def validate_public_image(image):
+    try:
+        validate_property_image(image)
+    finally:
+        if getattr(image, "_committed", False):
+            image.close()
+
+
+def available_listings():
+    today = timezone.localdate()
+    return Listing.objects.filter(
+        status="active", start_date__lte=today, property__is_archived=False,
+    ).exclude(workflow_status="closed").exclude(
+        property__status__in=("sold", "rented"),
+    ).filter(models.Q(end_date__isnull=True) | models.Q(end_date__gte=today))
+
+
+class WebPublication(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    listing = models.OneToOneField(Listing, on_delete=models.CASCADE)
+    title = models.CharField("Título público", max_length=140)
+    description = models.TextField("Descripción pública", max_length=5000)
+    price = models.DecimalField("Precio público (€)", max_digits=12, decimal_places=2,
+                                validators=[MinValueValidator(Decimal("0.01"))])
+    city = models.CharField("Localidad pública", max_length=100)
+    area_name = models.CharField("Zona aproximada", max_length=100, blank=True)
+    cover = models.ImageField("Foto de portada", upload_to=public_image_path,
+                              validators=[validate_public_image], blank=True)
+    featured = models.BooleanField("Destacar en la portada", default=False)
+    is_published = models.BooleanField("Publicar en la web", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(price__gt=0), name="web_public_price_positive")]
+
+    @classmethod
+    def visible(cls):
+        return cls.objects.filter(is_published=True, listing__in=available_listings()).exclude(cover="").exclude(title="").exclude(description="").exclude(city="")
+
+
+class WebPublicationPhoto(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    publication = models.ForeignKey(WebPublication, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField("Fotografía", upload_to=public_image_path, validators=[validate_public_image])
+    caption = models.CharField("Texto alternativo", max_length=160, blank=True)
+
+    class Meta:
+        ordering = ["id"]
 
 
 class ListingComment(AuditedComment):

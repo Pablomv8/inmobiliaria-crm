@@ -1,0 +1,102 @@
+from datetime import timedelta
+from io import BytesIO
+from tempfile import TemporaryDirectory
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from PIL import Image
+
+from properties.models import Property
+from .models import Listing, WebPublication
+
+
+def sample_photo():
+    buffer = BytesIO()
+    image = Image.new("RGB", (40, 30), "blue")
+    exif = image.getexif()
+    exif[270] = "PRIVATE-IMAGE-METADATA"
+    image.save(buffer, "JPEG", exif=exif)
+    return SimpleUploadedFile("exterior.jpg", buffer.getvalue(), "image/jpeg")
+
+
+class WebCatalogTests(TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=directory))
+        users = get_user_model().objects
+        self.manager = users.create_user(username="publication-manager", role="manager")
+        self.agent = users.create_user(username="publication-agent", role="agent")
+        property_obj = Property.objects.create(
+            street="PRIVATE-STREET", number="93", city="Arcos de la Frontera",
+            province="Cádiz", property_type="house", description="PRIVATE-NOTES",
+        )
+        self.listing = Listing.objects.create(
+            property=property_obj, listing_type="sale", owner_price=227000,
+            agency_price=228000, agreed_price=229000, agent=self.manager,
+        )
+        self.edit_url = reverse("listing_web_publication", args=[self.listing.pk])
+        self.catalog_url = reverse("public_catalog")
+
+    def payload(self, **changes):
+        return {"title": "Casa de prueba", "description": "Descripción pública", "city": "Arcos de la Frontera",
+                "area_name": "Centro", "price": "230000", "cover": sample_photo(),
+                "photos-TOTAL_FORMS": "2", "photos-INITIAL_FORMS": "0", **changes}
+
+    def test_draft_publish_and_withdraw_only_exposes_public_data(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(self.edit_url, self.payload())
+        self.assertEqual(response.status_code, 302)
+        item = WebPublication.objects.get(listing=self.listing)
+        cover = reverse("public_catalog_cover", args=[item.pk])
+        self.client.logout()
+        self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
+        self.assertEqual(self.client.get(cover).status_code, 404)
+
+        self.client.force_login(self.manager)
+        response = self.client.post(self.edit_url, self.payload(**{
+            "is_published": "on", "photos-0-image": sample_photo(), "photos-0-caption": "Patio",
+        }))
+        self.assertEqual(response.status_code, 302)
+        self.client.logout()
+        response = self.client.get(self.catalog_url)
+        row, = response.json()["publications"]
+        self.assertEqual(row["price"], "230000.00")
+        self.assertEqual(row["cover"], cover)
+        self.assertEqual(row["photos"][0]["caption"], "Patio")
+        for secret in ("PRIVATE-STREET", "PRIVATE-NOTES", "227000", "228000", "229000", "owner", "listing_id"):
+            self.assertNotContains(response, secret)
+        for url in (cover, row["photos"][0]["url"]):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("no-store", response["Cache-Control"])
+            with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
+                self.assertFalse(photo.getexif())
+            response.close()
+
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.post(self.edit_url, {"action": "withdraw"}).status_code, 302)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
+        self.assertEqual(self.client.get(cover).status_code, 404)
+        self.assertEqual(self.client.get(row["photos"][0]["url"]).status_code, 404)
+
+    def test_unavailable_listings_and_unauthorized_writes(self):
+        self.client.force_login(self.agent)
+        self.assertEqual(self.client.post(self.edit_url, self.payload(is_published="on")).status_code, 403)
+        self.assertFalse(WebPublication.objects.exists())
+        self.assertEqual(self.client.post(self.catalog_url).status_code, 405)
+
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.post(self.edit_url, self.payload(is_published="on")).status_code, 302)
+        item = WebPublication.objects.get(listing=self.listing)
+        image = reverse("public_catalog_cover", args=[item.pk])
+        for changes in ({"workflow_status": "closed"}, {"status": "rented"},
+                        {"end_date": timezone.localdate() - timedelta(days=1),
+                         "start_date": timezone.localdate() - timedelta(days=2)}):
+            Listing.objects.filter(pk=self.listing.pk).update(status="active", workflow_status="active", end_date=None)
+            Listing.objects.filter(pk=self.listing.pk).update(**changes)
+            self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
+            self.assertEqual(self.client.get(image).status_code, 404)
