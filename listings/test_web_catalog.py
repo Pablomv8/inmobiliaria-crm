@@ -72,9 +72,9 @@ class WebCatalogTests(TestCase):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn("no-store", response["Cache-Control"])
+            # Django's test client closes a streaming response when exhausted.
             with Image.open(BytesIO(b"".join(response.streaming_content))) as photo:
                 self.assertFalse(photo.getexif())
-            response.close()
 
         self.client.force_login(self.manager)
         self.assertEqual(self.client.post(self.edit_url, {"action": "withdraw"}).status_code, 302)
