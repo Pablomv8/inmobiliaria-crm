@@ -53,7 +53,7 @@
                     {% if form.last_name.errors %}<p class="mt-1 text-sm text-red-600">{{ form.last_name.errors.0 }}</p>{% endif %}
                 </div>
                 <div>
-                    <label for="{{ form.identification_number.id_for_label }}" class="mb-2 block text-sm font-semibold text-gray-700">Documento de identidad</label>
+                    <label for="{{ form.identification_number.id_for_label }}" class="mb-2 block text-sm font-semibold text-gray-700">Documento de identidad <span class="font-normal text-gray-500">(opcional)</span></label>
                     {{ form.identification_number }}
                     {% if form.identification_number.errors %}<p class="mt-1 text-sm text-red-600">{{ form.identification_number.errors.0 }}</p>{% endif %}
                 </div>

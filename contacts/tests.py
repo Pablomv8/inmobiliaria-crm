@@ -335,12 +335,33 @@ class ContactRelatedWorkflowTests(TestCase):
         self.assertContains(response, "data-required-marker")
         for field_name in (
             "last_name",
-            "identification_number",
             "marital_status",
             "phone",
         ):
             self.assertTrue(response.context["form"].fields[field_name].required)
+        self.assertFalse(response.context["form"].fields["identification_number"].required)
         self.assertNotIn("assigned_agent", response.context["form"].fields)
+
+    def test_create_and_update_contact_without_identity_document(self):
+        data = {
+            "name": "Cliente sin documento",
+            "last_name": "García",
+            "phone": "612345678",
+            "marital_status": "single",
+            "is_buyer": "on",
+        }
+        response = self.client.post(reverse("contact_create"), data)
+        self.assertRedirects(response, reverse("contact_list"))
+        contact = Contact.objects.get(name=data["name"])
+        self.assertEqual(contact.identification_number, "")
+
+        edit_url = reverse("contact_update", args=[contact.pk])
+        for document, stored in (("12345678-z", "12345678Z"), ("", "")):
+            with self.subTest(document=document):
+                response = self.client.post(edit_url, {**data, "identification_number": document})
+                self.assertRedirects(response, reverse("contact_list"))
+                contact.refresh_from_db()
+                self.assertEqual(contact.identification_number, stored)
 
     def test_contact_form_validates_and_normalizes_common_personal_data(self):
         form = ContactForm(data={

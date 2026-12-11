@@ -56,7 +56,7 @@
                         {% for error in form.last_name.errors %}<p class="mt-2 text-sm text-red-600">{{ error }}</p>{% endfor %}
                     </div>
                     <div class="min-w-0">
-                        <label for="{{ form.identification_number.id_for_label }}" class="mb-2 block text-sm font-medium text-gray-700">{{ form.identification_number.label }} <span class="text-red-500">*</span></label>
+                        <label for="{{ form.identification_number.id_for_label }}" class="mb-2 block text-sm font-medium text-gray-700">{{ form.identification_number.label }} <span class="font-normal text-gray-500">(opcional)</span></label>
                         {{ form.identification_number }}
                         {% if form.identification_number.help_text %}<p class="mt-2 text-xs text-gray-500">{{ form.identification_number.help_text }}</p>{% endif %}
                         {% for error in form.identification_number.errors %}<p class="mt-2 text-sm text-red-600">{{ error }}</p>{% endfor %}

@@ -298,7 +298,6 @@ class OwnerContactForm(forms.ModelForm):
 
         for field_name in (
             "last_name",
-            "identification_number",
             "marital_status",
             "phone",
         ):

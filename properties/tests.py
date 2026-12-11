@@ -847,7 +847,7 @@ class OwnerContactFormTests(TestCase):
         self.assertEqual(form.fields["last_name"].label, "Apellidos")
         self.assertEqual(form.fields["marital_status"].choices[0][1], "Selecciona el estado civil")
         self.assertTrue(form.fields["last_name"].required)
-        self.assertTrue(form.fields["identification_number"].required)
+        self.assertFalse(form.fields["identification_number"].required)
         self.assertTrue(form.fields["marital_status"].required)
         self.assertTrue(form.fields["phone"].required)
         self.assertNotIn("assigned_agent", form.fields)
@@ -912,7 +912,6 @@ class OwnerContactFormTests(TestCase):
             {
                 "name": "María",
                 "last_name": "García",
-                "identification_number": "12345678Z",
                 "marital_status": "single",
                 "phone": "612345678",
                 "email": "maria@example.com",
@@ -925,5 +924,6 @@ class OwnerContactFormTests(TestCase):
             reverse("property_detail", args=[self.property.pk]),
         )
         self.assertTrue(owner.is_owner)
+        self.assertEqual(owner.identification_number, "")
         self.assertEqual(owner.assigned_agent, self.agent)
         self.assertTrue(owner.properties.filter(pk=self.property.pk).exists())
