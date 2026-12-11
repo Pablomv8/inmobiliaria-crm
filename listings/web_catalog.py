@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import UploadedFile, SimpleUploadedFile
 from django.db import transaction
+from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -13,6 +14,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_safe
 from PIL import Image, ImageOps
 
+from config.pagination import paginate
 from config.validators import validate_property_image
 from users.permissions import can_manage_office
 from .models import Listing, WebPublication, WebPublicationPhoto, available_listings
@@ -65,6 +67,60 @@ PhotoFormSet = forms.inlineformset_factory(
     WebPublication, WebPublicationPhoto, form=PhotoForm, fields=("image", "caption"),
     extra=2, max_num=12, validate_max=True, absolute_max=24,
 )
+
+
+PUBLICATION_FILTERS = {
+    "all": "Todos",
+    "published": "Publicados",
+    "draft": "Borradores",
+    "missing": "Sin anuncio",
+    "unavailable": "No visibles",
+}
+
+
+@login_required
+@never_cache
+@require_safe
+def publication_list(request):
+    if not can_manage_office(request.user):
+        raise PermissionDenied
+
+    published = WebPublication.visible().filter(listing_id=OuterRef("pk"))
+    listings = Listing.objects.filter(
+        Q(webpublication__isnull=False) | Q(pk__in=available_listings())
+    ).annotate(
+        publication_status=Case(
+            When(Exists(published), then=Value("published")),
+            When(webpublication__isnull=True, then=Value("missing")),
+            When(webpublication__is_published=True, then=Value("unavailable")),
+            default=Value("draft"),
+        ),
+    )
+    search = request.GET.get("search", "").strip()[:200]
+    if search:
+        listings = listings.filter(
+            Q(webpublication__title__icontains=search)
+            | Q(property__street__icontains=search)
+            | Q(property__city__icontains=search)
+        )
+    selected = request.GET.get("status", "all")
+    if selected not in PUBLICATION_FILTERS:
+        selected = "all"
+    counts = {
+        row["publication_status"]: row["total"]
+        for row in listings.order_by().values("publication_status").annotate(total=Count("pk"))
+    }
+    counts["all"] = sum(counts.values())
+    filters = [(status, label, counts.get(status, 0)) for status, label in PUBLICATION_FILTERS.items()]
+    if selected != "all":
+        listings = listings.filter(publication_status=selected)
+    page_obj = paginate(request, listings.select_related("property", "webpublication").order_by("-created_at", "-pk"))
+    return render(request, "listings/web_publications.html", {
+        "page_obj": page_obj,
+        "publication_filters": filters,
+        "selected_status": selected,
+        "search": search,
+    })
 
 
 @login_required

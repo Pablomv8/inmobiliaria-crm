@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/web-publication.css' %}">{% endblock %}
+{% load business_steps %}
+
 {% block content %}
 <section class="web-editor" aria-labelledby="editor-title">
+  {% business_timeline "Anuncio web" listing %}
+
   <a class="we-back" href="{% url 'listing_detail' listing.pk %}">Volver al encargo</a>
   <header class="we-header">
     <div><h1 id="editor-title">Preparar anuncio web</h1><p>Encargo {{ listing.pk }} · {{ listing.get_listing_type_display }} · {{ listing.property.city }}</p></div>

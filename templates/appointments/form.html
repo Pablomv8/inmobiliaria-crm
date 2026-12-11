@@ -1,7 +1,19 @@
 {% extends 'base.html' %}
 
+{% load business_steps %}
+
 {% block content %}
 <div class="mx-auto max-w-4xl space-y-6">
+    {% if source_appointment %}
+        {% business_timeline page_title source_appointment %}
+    {% elif counteroffer %}
+        {% business_timeline page_title counteroffer %}
+    {% elif proposal %}
+        {% business_timeline page_title proposal %}
+    {% else %}
+        {% business_timeline page_title news listing order %}
+    {% endif %}
+
     <div>
         <h1 class="text-3xl font-bold text-gray-900">{{ page_title|default:"Nueva cita" }}</h1>
         <p class="mt-2 text-sm text-gray-500">

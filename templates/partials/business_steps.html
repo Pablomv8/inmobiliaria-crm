@@ -1,0 +1,16 @@
+{% if business_steps %}
+    <div class="mb-5 rounded-xl border border-gray-200 bg-white px-4 py-3" role="group" aria-label="Proceso comercial">
+        <ol class="flex flex-wrap items-center gap-2 text-sm" role="list">
+            {% for step in business_steps %}
+                <li class="inline-flex items-center gap-2"{% if forloop.last %} aria-current="step"{% endif %}>
+                    {% if not forloop.first %}<span class="text-gray-400" aria-hidden="true">→</span>{% endif %}
+                    {% if forloop.last %}
+                        <span class="rounded-full bg-gray-200 px-3 py-1 font-semibold text-gray-900">{{ step }}</span>
+                    {% else %}
+                        <span class="rounded-full bg-green-100 px-3 py-1 text-green-800">{{ step }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    </div>
+{% endif %}

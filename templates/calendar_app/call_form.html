@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 
+{% load business_steps %}
+
 {% block content %}
 <div class="mx-auto max-w-3xl space-y-6">
+    {% business_timeline "" call %}
+
     <div>
         <a href="{% url 'call_detail' call.id %}" class="text-sm font-medium text-gray-500 hover:text-gray-900">← Volver a la llamada</a>
         <h1 class="mt-3 text-3xl font-bold text-gray-900">Editar llamada</h1>

@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 
+{% load business_steps %}
+
 {% block content %}
 
 <div class="max-w-5xl mx-auto">
+    {% business_timeline "" appointment %}
 
     <div class="mb-6">
 

@@ -97,6 +97,13 @@
                 <span>Encargos</span>
             </a>
 
+            {% if request.user.is_superuser or request.user.role == "admin" or request.user.role == "manager" %}
+                <a href="{% url 'listing_web_publications' %}" class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition {% if current == 'listing_web_publications' or current == 'listing_web_publication' %}bg-gray-900 text-white shadow-sm{% else %}text-gray-700 hover:bg-gray-100{% endif %}" {% if current == 'listing_web_publications' %}aria-current="page"{% endif %}>
+                    <i class="fa-solid fa-globe w-5 text-center" aria-hidden="true"></i>
+                    <span>Anuncios web</span>
+                </a>
+            {% endif %}
+
             <a href="{% url 'order_list' %}" class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition {% if current == 'order_list' or current == 'order_create' or current == 'order_create_for_buyer' or current == 'order_detail' or current == 'order_update' or current == 'order_delete' %}bg-gray-900 text-white shadow-sm{% else %}text-gray-700 hover:bg-gray-100{% endif %}">
                 <i class="fa-solid fa-cart-shopping w-5 text-center"></i>
                 <span>Pedidos</span>

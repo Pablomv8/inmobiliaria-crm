@@ -47,6 +47,8 @@ class WebCatalogTests(TestCase):
 
     def test_draft_publish_and_withdraw_only_exposes_public_data(self):
         self.client.force_login(self.manager)
+        editor = self.client.get(self.edit_url).content.decode()
+        self.assertLess(editor.index('aria-label="Proceso comercial"'), editor.index('class="we-layout"'))
         response = self.client.post(self.edit_url, self.payload())
         self.assertEqual(response.status_code, 302)
         item = WebPublication.objects.get(listing=self.listing)
@@ -100,3 +102,28 @@ class WebCatalogTests(TestCase):
             Listing.objects.filter(pk=self.listing.pk).update(**changes)
             self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
             self.assertEqual(self.client.get(image).status_code, 404)
+
+    def test_management_tab_filters_by_catalog_visibility(self):
+        url = reverse("listing_web_publications")
+        self.client.force_login(self.agent)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("listing_list")), url)
+
+        self.client.force_login(self.manager)
+        response = self.client.get(url, {"status": "missing"})
+        self.assertContains(response, self.edit_url)
+        self.assertEqual(response.context["page_obj"][0].publication_status, "missing")
+
+        self.assertEqual(self.client.post(self.edit_url, self.payload()).status_code, 302)
+        response = self.client.get(url, {"status": "draft", "search": "Casa de prueba"})
+        self.assertEqual(response.context["page_obj"][0].publication_status, "draft")
+
+        WebPublication.objects.filter(listing=self.listing).update(is_published=True)
+        response = self.client.get(url, {"status": "published"})
+        self.assertEqual(response.context["page_obj"][0].publication_status, "published")
+        self.assertEqual(dict((status, count) for status, _, count in response.context["publication_filters"])["published"], 1)
+
+        Listing.objects.filter(pk=self.listing.pk).update(status="sold")
+        self.assertEqual(self.client.get(url, {"status": "published"}).context["page_obj"].paginator.count, 0)
+        response = self.client.get(url, {"status": "unavailable"})
+        self.assertEqual(response.context["page_obj"][0].publication_status, "unavailable")

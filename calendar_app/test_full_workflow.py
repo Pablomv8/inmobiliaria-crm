@@ -198,6 +198,16 @@ class FullWorkflowStateIntegrationTests(TestCase):
         news.refresh_from_db()
         self.assertEqual(news.status, "contacted")
 
+        response = self.client.get(reverse("create_listing", args=[acquisition.pk]))
+        self.assertContains(response, 'aria-label="Proceso comercial"')
+        page = response.content.decode()
+        self.assertLess(page.index('aria-label="Proceso comercial"'), page.index(">Crear encargo</h1>"))
+        timeline = page.split('aria-label="Proceso comercial"', 1)[1].split("</ol>", 1)[0]
+        self.assertIn("bg-green-100", timeline)
+        active_step = timeline.split('aria-current="step"', 1)[1].split("</li>", 1)[0]
+        self.assertIn("bg-gray-200", active_step)
+        self.assertRegex(timeline, r"(?s)Inmueble creado.*Noticia.*Cita de adquisición.*aria-current=\"step\".*Encargo")
+
         call = Call.objects.create(
             contact=self.owner,
             agent=self.agent,
@@ -512,6 +522,13 @@ class FullWorkflowStateIntegrationTests(TestCase):
         self.assertRedirects(
             decision_response,
             reverse("create_closing_from_contract", args=[contract.pk]),
+        )
+        response = self.client.get(reverse("create_closing_from_contract", args=[contract.pk]))
+        self.assertContains(response, 'aria-label="Proceso comercial"')
+        timeline = response.content.decode().split('aria-label="Proceso comercial"', 1)[1].split("</ol>", 1)[0]
+        self.assertRegex(
+            timeline,
+            r"(?s)Encargo.*Pedido.*Visita al inmueble.*Propuesta.*Contraoferta.*Cita de contrato.*aria-current=\"step\".*Formalizar compraventa",
         )
         close_response = self.client.post(
             reverse("create_closing_from_contract", args=[contract.pk]),
