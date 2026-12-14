@@ -1,6 +1,7 @@
 from decimal import Decimal
 from uuid import uuid4
 
+from django.conf import settings
 from django.db import models
 from django.db import transaction
 from django.utils import timezone
@@ -223,6 +224,10 @@ class WebPublication(models.Model):
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(price__gt=0), name="web_public_price_positive")]
 
+    @property
+    def reference(self):
+        return f"SG-{self.pk.hex[:8].upper()}"
+
     @classmethod
     def visible(cls):
         return cls.objects.filter(is_published=True, listing__in=available_listings()).exclude(cover="").exclude(title="").exclude(description="").exclude(city="")
@@ -236,6 +241,37 @@ class WebPublicationPhoto(models.Model):
 
     class Meta:
         ordering = ["id"]
+
+
+class WebInquiry(models.Model):
+    class Interest(models.TextChoices):
+        BUY = "buy", "Comprar"
+        RENT = "rent", "Alquilar"
+        SELL = "sell", "Vender un inmueble"
+        OWNER = "owner", "Alquilar mi inmueble"
+        VISIT = "visit", "Visitar un inmueble"
+
+    class Status(models.TextChoices):
+        NEW = "new", "Nueva"
+        CONTACTED = "contacted", "Contactada"
+        CLOSED = "closed", "Cerrada"
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    publication_reference = models.CharField(max_length=16, blank=True, db_index=True)
+    name = models.CharField(max_length=100)
+    email = models.EmailField()
+    phone = models.CharField(max_length=25, blank=True)
+    interest = models.CharField(max_length=12, choices=Interest)
+    message = models.TextField(max_length=3000)
+    privacy_version = models.CharField(max_length=64)
+    status = models.CharField(max_length=12, choices=Status, default=Status.NEW)
+    assigned_agent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+    )
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-received_at", "id"]
 
 
 class ListingComment(AuditedComment):

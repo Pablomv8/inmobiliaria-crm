@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="mx-auto max-w-7xl p-4 sm:p-6">
+    {% include "listings/_web_navigation.html" %}
+    <h1 class="mb-5 text-2xl font-bold text-gray-900 sm:text-3xl">Consultas web</h1>
+    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+        <label class="text-sm font-medium text-gray-700">Referencia de inmueble
+            <input name="referencia" value="{{ reference }}" maxlength="16" class="mt-1 block w-full rounded-xl border border-gray-200 bg-white px-3 py-2" placeholder="SG-…">
+        </label>
+        <label class="text-sm font-medium text-gray-700">Estado
+            <select name="estado" class="mt-1 block w-full rounded-xl border border-gray-200 bg-white px-3 py-2">
+                <option value="">Todos</option>
+                {% for value, label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white" type="submit">Filtrar</button>
+        {% if reference or status %}<a class="px-3 py-2 text-sm font-semibold text-indigo-700" href="{% url 'listing_web_inquiries' %}">Limpiar</a>{% endif %}
+    </form>
+
+    {% if page_obj.object_list %}
+    <div class="overflow-x-auto rounded-2xl border border-gray-200 bg-white">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-gray-50 text-gray-600"><tr>
+                <th scope="col" class="p-3">Recibida</th><th scope="col" class="p-3">Persona</th>
+                <th scope="col" class="p-3">Inmueble</th><th scope="col" class="p-3">Estado</th>
+                <th scope="col" class="p-3">Responsable</th>
+            </tr></thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for inquiry in page_obj %}
+                    <tr>
+                        <td class="whitespace-nowrap p-3">{{ inquiry.received_at|date:"d/m/Y H:i" }}</td>
+                        <td class="p-3"><a class="font-semibold text-indigo-700 hover:underline" href="{% url 'listing_web_inquiry_detail' inquiry.pk %}">{{ inquiry.name }}</a><p class="text-xs text-gray-600">{{ inquiry.get_interest_display }}</p></td>
+                        <td class="p-3">{{ inquiry.publication_reference|default:"Consulta general" }}</td>
+                        <td class="p-3"><span class="rounded-full px-3 py-1 text-xs font-semibold {% if inquiry.status == 'new' %}bg-amber-100 text-amber-800{% elif inquiry.status == 'contacted' %}bg-blue-100 text-blue-700{% else %}bg-gray-100 text-gray-700{% endif %}">{{ inquiry.get_status_display }}</span></td>
+                        <td class="p-3">{% if inquiry.assigned_agent %}{{ inquiry.assigned_agent.get_full_name|default:inquiry.assigned_agent.username }}{% else %}Sin asignar{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% include "partials/pagination.html" %}
+    {% else %}
+        <p class="rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-600">No hay consultas con estos filtros.</p>
+    {% endif %}
+</section>
+{% endblock %}

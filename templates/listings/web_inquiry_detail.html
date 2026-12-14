@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+    {% include "listings/_web_navigation.html" %}
+    <h1 class="text-2xl font-bold text-gray-900 sm:text-3xl">Consulta de {{ inquiry.name }}</h1>
+    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+        <p class="text-sm text-gray-600">{{ inquiry.received_at|date:"d/m/Y H:i" }} · {{ inquiry.get_interest_display }} · {{ inquiry.publication_reference|default:"Consulta general" }}</p>
+        <p class="mt-2 break-words"><a class="text-indigo-700 hover:underline" href="mailto:{{ inquiry.email }}">{{ inquiry.email }}</a>{% if inquiry.phone %} · {{ inquiry.phone }}{% endif %}</p>
+        <div class="mt-4 whitespace-pre-wrap break-words">{{ inquiry.message }}</div>
+    </div>
+    <form method="post" class="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        <div class="grid gap-4 sm:grid-cols-2">
+            {% for field in form %}
+                <div>
+                    <label class="mb-2 block text-sm font-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}{{ field.errors }}
+                </div>
+            {% endfor %}
+        </div>
+        <button type="submit" class="rounded-xl bg-gray-900 px-4 py-2 text-sm font-semibold text-white">Guardar cambios</button>
+    </form>
+</section>
+{% endblock %}

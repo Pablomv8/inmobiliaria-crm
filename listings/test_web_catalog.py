@@ -107,7 +107,7 @@ class WebCatalogTests(TestCase):
         url = reverse("listing_web_publications")
         self.client.force_login(self.agent)
         self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertNotContains(self.client.get(reverse("listing_list")), url)
+        self.assertNotContains(self.client.get(reverse("listing_list")), f'href="{url}"')
 
         self.client.force_login(self.manager)
         response = self.client.get(url, {"status": "missing"})

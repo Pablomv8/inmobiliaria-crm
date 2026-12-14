@@ -8,6 +8,9 @@
   {% business_timeline "Anuncio web" listing %}
 
   <a class="we-back" href="{% url 'listing_detail' listing.pk %}">Volver al encargo</a>
+  {% if saved %}
+    <a class="we-back" href="{% url 'listing_web_inquiries' %}?referencia={{ saved.reference }}">Ver consultas de este inmueble</a>
+  {% endif %}
   <header class="we-header">
     <div><h1 id="editor-title">Preparar anuncio web</h1><p>Encargo {{ listing.pk }} · {{ listing.get_listing_type_display }} · {{ listing.property.city }}</p></div>
     {% if visible_online %}<span class="we-status" data-state="published">Publicado</span>

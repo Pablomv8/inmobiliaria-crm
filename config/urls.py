@@ -19,6 +19,7 @@ from django.urls import path, include
 from config.health import live, ready
 from config.pwa_views import manifest, offline, service_worker
 from listings.web_catalog import catalog, public_catalog_image
+from listings.web_inquiries import receive_inquiry
 
 handler400 = "config.error_views.bad_request"
 handler403 = "config.error_views.permission_denied"
@@ -27,6 +28,7 @@ handler500 = "config.error_views.server_error"
 from .comment_views import comment_edit, comment_hide
 
 urlpatterns = [
+    path("api/integrations/v1/consultas/", receive_inquiry, name="receive_web_inquiry"),
     path("api/public/v1/inmuebles/", catalog, name="public_catalog"),
     path("api/public/v1/inmuebles/<uuid:publication_id>/portada/", public_catalog_image, name="public_catalog_cover"),
     path("api/public/v1/inmuebles/<uuid:publication_id>/fotos/<uuid:photo_id>/", public_catalog_image, name="public_catalog_photo"),

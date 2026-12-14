@@ -1,0 +1,8 @@
+<nav aria-label="Gestión de la web" class="mb-5 flex flex-wrap gap-2">
+    {% with current=request.resolver_match.url_name %}
+        {% if request.user.is_superuser or request.user.role == "admin" or request.user.role == "manager" %}
+            <a href="{% url 'listing_web_publications' %}" class="rounded-xl border px-4 py-2 text-sm font-semibold {% if current == 'listing_web_publications' %}border-gray-900 bg-gray-900 text-white{% else %}border-gray-200 bg-white text-gray-700{% endif %}" {% if current == 'listing_web_publications' %}aria-current="page"{% endif %}>Anuncios web</a>
+        {% endif %}
+        <a href="{% url 'listing_web_inquiries' %}" class="rounded-xl border px-4 py-2 text-sm font-semibold {% if current == 'listing_web_inquiries' or current == 'listing_web_inquiry_detail' %}border-gray-900 bg-gray-900 text-white{% else %}border-gray-200 bg-white text-gray-700{% endif %}" {% if current == 'listing_web_inquiries' %}aria-current="page"{% endif %}>Consultas web</a>
+    {% endwith %}
+</nav>

@@ -107,6 +107,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+CRM_WEB_INQUIRY_TOKEN = os.getenv("CRM_WEB_INQUIRY_TOKEN", "").strip()
 DATABASES = {
     "default": (
         database_from_url(DATABASE_URL, BASE_DIR)
