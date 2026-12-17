@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
 {% block content %}
-<section class="mx-auto max-w-7xl p-4 sm:p-6" aria-labelledby="publication-heading">
+<section class="mx-auto ml-2 max-w-7xl p-4 sm:p-6" aria-labelledby="publication-heading">
     {% include "listings/_web_navigation.html" %}
-    <header class="mb-6">
-        <h1 id="publication-heading" class="text-2xl font-bold text-gray-900 sm:text-3xl">Anuncios web</h1>
-        <p class="mt-1 text-sm text-gray-600">Consulta qué inmuebles están visibles en el catálogo y prepara los anuncios pendientes.</p>
+    <header class="mb-8">
+        <h1 id="publication-heading" class="text-2xl font-bold text-gray-800 sm:text-3xl">Anuncios web</h1>
+        <p class="mt-1 text-gray-500">Consulta qué inmuebles están visibles en el catálogo y prepara los anuncios pendientes.</p>
     </header>
 
-    <form method="get" class="mb-4 flex flex-wrap items-end gap-3">
+    <form method="get" class="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         {% if selected_status != "all" %}<input type="hidden" name="status" value="{{ selected_status }}">{% endif %}
         <label class="block text-sm font-medium text-gray-700">
             Buscar por título, calle o localidad
@@ -27,42 +27,58 @@
     </nav>
 
     {% if page_obj.object_list %}
-        <div class="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <table class="w-full text-left text-sm">
-                <thead class="bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-600">
+        <div class="space-y-3 sm:hidden">
+            {% for listing in page_obj %}
+                <details class="mobile-card rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <summary class="cursor-pointer p-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <h2 class="min-w-0 truncate font-medium text-gray-800">{{ listing.webpublication.title|default:listing.property.street }}</h2>
+                            <div class="flex shrink-0 items-center gap-2">
+                                {% include "listings/_web_publication_status.html" %}
+                                <i class="mobile-card-chevron fa-solid fa-chevron-down text-xs text-gray-400 transition-transform" aria-hidden="true"></i>
+                            </div>
+                        </div>
+                        <p class="mt-2 text-sm text-gray-500">{{ listing.get_listing_type_display }} · {{ listing.property.city }}</p>
+                        <p class="mobile-card-toggle mt-2 text-xs font-semibold text-indigo-700"></p>
+                    </summary>
+                    <div class="border-t border-gray-100 p-3 text-sm text-gray-600">
+                        <p>Precio público: <strong class="text-gray-900">{% if listing.webpublication %}{{ listing.webpublication.price|floatformat:"2g" }} €{% if listing.listing_type == "rent" %} / mes{% endif %}{% else %}—{% endif %}</strong></p>
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <a href="{% url 'listing_detail' listing.pk %}" class="rounded-lg bg-gray-100 px-3 py-2 hover:bg-gray-200">Encargo {{ listing.pk }}</a>
+                            <a href="{% url 'listing_web_publication' listing.pk %}" class="rounded-lg bg-gray-900 px-3 py-2 font-semibold text-white hover:bg-black">{% if listing.webpublication %}Editar anuncio{% else %}Preparar anuncio{% endif %}</a>
+                        </div>
+                    </div>
+                </details>
+            {% endfor %}
+        </div>
+        <div class="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm sm:block">
+            <table class="w-full min-w-full text-left">
+                <thead class="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase text-gray-500">
                     <tr>
-                        <th scope="col" class="px-4 py-3">Inmueble</th>
-                        <th scope="col" class="px-4 py-3">Operación</th>
-                        <th scope="col" class="px-4 py-3">Estado web</th>
-                        <th scope="col" class="px-4 py-3">Precio público</th>
-                        <th scope="col" class="px-4 py-3 text-right">Acción</th>
+                        <th scope="col" class="px-6 py-4">Inmueble</th>
+                        <th scope="col" class="px-6 py-4">Operación</th>
+                        <th scope="col" class="px-6 py-4">Estado web</th>
+                        <th scope="col" class="px-6 py-4 text-right">Precio público</th>
+                        <th scope="col" class="px-6 py-4 text-right">Acción</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     {% for listing in page_obj %}
-                        <tr>
-                            <td class="px-4 py-3">
+                        <tr class="transition hover:bg-gray-50">
+                            <td class="px-6 py-4">
                                 <strong class="block text-gray-900">{{ listing.webpublication.title|default:listing.property.street }}</strong>
                                 <a href="{% url 'listing_detail' listing.pk %}" class="text-xs font-semibold text-indigo-700 hover:underline">Encargo {{ listing.pk }}</a>
                                 <span class="text-xs text-gray-600"> · {{ listing.property.city }}</span>
                             </td>
-                            <td class="px-4 py-3 text-gray-700">{{ listing.get_listing_type_display }}</td>
-                            <td class="px-4 py-3">
-                                {% if listing.publication_status == "published" %}
-                                    <span class="whitespace-nowrap rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">Publicado</span>
-                                {% elif listing.publication_status == "draft" %}
-                                    <span class="whitespace-nowrap rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Borrador</span>
-                                {% elif listing.publication_status == "unavailable" %}
-                                    <span class="whitespace-nowrap rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-700">No visible</span>
-                                {% else %}
-                                    <span class="whitespace-nowrap rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700">Sin anuncio</span>
-                                {% endif %}
+                            <td class="px-6 py-4">
+                                <span class="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700">{{ listing.get_listing_type_display }}</span>
                             </td>
-                            <td class="whitespace-nowrap px-4 py-3 text-gray-700">
+                            <td class="px-6 py-4">{% include "listings/_web_publication_status.html" %}</td>
+                            <td class="whitespace-nowrap px-6 py-4 text-right font-semibold text-gray-900">
                                 {% if listing.webpublication %}{{ listing.webpublication.price|floatformat:"2g" }} €{% if listing.listing_type == "rent" %} / mes{% endif %}{% else %}—{% endif %}
                             </td>
-                            <td class="px-4 py-3 text-right">
-                                <a href="{% url 'listing_web_publication' listing.pk %}" class="whitespace-nowrap font-semibold text-indigo-700 hover:underline">{% if listing.webpublication %}Editar anuncio{% else %}Preparar anuncio{% endif %}</a>
+                            <td class="px-6 py-4 text-right">
+                                <a href="{% url 'listing_web_publication' listing.pk %}" class="inline-flex whitespace-nowrap rounded-lg bg-gray-900 px-3 py-2 text-sm font-semibold text-white hover:bg-black">{% if listing.webpublication %}Editar anuncio{% else %}Preparar anuncio{% endif %}</a>
                             </td>
                         </tr>
                     {% endfor %}
@@ -71,7 +87,7 @@
         </div>
         {% include "partials/pagination.html" %}
     {% else %}
-        <p class="rounded-2xl border border-gray-200 bg-white p-5 text-sm text-gray-600">No hay encargos que coincidan con esta vista.</p>
+        <p class="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">No hay encargos que coincidan con esta vista.</p>
     {% endif %}
 </section>
 {% endblock %}
