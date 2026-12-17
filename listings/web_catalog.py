@@ -3,7 +3,7 @@ from io import BytesIO
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile, SimpleUploadedFile
 from django.db import transaction
 from django.db.models import Case, Count, Exists, OuterRef, Q, Value, When
@@ -16,7 +16,7 @@ from PIL import Image, ImageOps
 
 from config.pagination import paginate
 from config.validators import validate_property_image
-from users.permissions import can_manage_office
+from users.permissions import scope_to_user
 from .models import Listing, WebPublication, WebPublicationPhoto, available_listings
 
 
@@ -82,11 +82,8 @@ PUBLICATION_FILTERS = {
 @never_cache
 @require_safe
 def publication_list(request):
-    if not can_manage_office(request.user):
-        raise PermissionDenied
-
     published = WebPublication.visible().filter(listing_id=OuterRef("pk"))
-    listings = Listing.objects.filter(
+    listings = scope_to_user(Listing.objects.all(), request.user).filter(
         Q(webpublication__isnull=False) | Q(pk__in=available_listings())
     ).annotate(
         publication_status=Case(
@@ -127,10 +124,10 @@ def publication_list(request):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def edit_publication(request, listing_id):
-    if not can_manage_office(request.user):
-        raise PermissionDenied
     with transaction.atomic():
-        listings = Listing.objects.select_for_update() if request.method == "POST" else Listing.objects.all()
+        listings = scope_to_user(Listing.objects.all(), request.user)
+        if request.method == "POST":
+            listings = listings.select_for_update()
         listing = get_object_or_404(listings, pk=listing_id)
         saved = WebPublication.objects.filter(listing=listing).first()
         publication = saved or WebPublication(listing=listing, city=listing.property.city)
@@ -204,8 +201,7 @@ def public_catalog_image(request, publication_id, photo_id=None):
 @require_safe
 @never_cache
 def preview_image(request, publication_id, photo_id=None):
-    if not can_manage_office(request.user):
-        raise PermissionDenied
-    item = get_object_or_404(WebPublication, pk=publication_id)
+    publications = scope_to_user(WebPublication.objects.all(), request.user, assignment_field="listing__agent")
+    item = get_object_or_404(publications, pk=publication_id)
     image = get_object_or_404(item.photos.all(), pk=photo_id).image if photo_id else item.cover
     return image_response(image)

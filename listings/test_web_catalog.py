@@ -87,7 +87,7 @@ class WebCatalogTests(TestCase):
 
     def test_unavailable_listings_and_unauthorized_writes(self):
         self.client.force_login(self.agent)
-        self.assertEqual(self.client.post(self.edit_url, self.payload(is_published="on")).status_code, 403)
+        self.assertEqual(self.client.post(self.edit_url, self.payload(is_published="on")).status_code, 404)
         self.assertFalse(WebPublication.objects.exists())
         self.assertEqual(self.client.post(self.catalog_url).status_code, 405)
 
@@ -103,12 +103,34 @@ class WebCatalogTests(TestCase):
             self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
             self.assertEqual(self.client.get(image).status_code, 404)
 
-    def test_management_tab_filters_by_catalog_visibility(self):
+    def test_agent_can_manage_only_assigned_publications(self):
         url = reverse("listing_web_publications")
         self.client.force_login(self.agent)
-        self.assertEqual(self.client.get(url).status_code, 403)
-        self.assertNotContains(self.client.get(reverse("listing_list")), f'href="{url}"')
+        self.assertEqual(self.client.get(url).context["page_obj"].paginator.count, 0)
+        self.assertContains(self.client.get(reverse("listing_list")), f'href="{url}"')
+        self.assertEqual(self.client.get(self.edit_url).status_code, 404)
 
+        Listing.objects.filter(pk=self.listing.pk).update(agent=self.agent)
+        self.assertContains(self.client.get(url), self.edit_url)
+        self.assertContains(self.client.get(reverse("listing_detail", args=[self.listing.pk])), self.edit_url)
+        self.assertEqual(self.client.post(self.edit_url, self.payload(is_published="on")).status_code, 302)
+        item = WebPublication.objects.get(listing=self.listing)
+        self.assertTrue(item.is_published)
+        preview = reverse("listing_web_cover_preview", args=[item.pk])
+        response = self.client.get(preview)
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+        self.assertEqual(self.client.post(self.edit_url, {"action": "withdraw"}).status_code, 302)
+        item.refresh_from_db()
+        self.assertFalse(item.is_published)
+
+        Listing.objects.filter(pk=self.listing.pk).update(agent=self.manager)
+        self.assertEqual(self.client.get(preview).status_code, 404)
+        self.assertEqual(self.client.post(self.edit_url, {"action": "withdraw"}).status_code, 404)
+
+    def test_management_tab_filters_by_catalog_visibility(self):
+        url = reverse("listing_web_publications")
         self.client.force_login(self.manager)
         response = self.client.get(url, {"status": "missing"})
         self.assertContains(response, self.edit_url)
