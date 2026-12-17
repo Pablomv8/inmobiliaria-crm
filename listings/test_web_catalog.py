@@ -119,7 +119,7 @@ class WebCatalogTests(TestCase):
         preview = reverse("listing_web_cover_preview", args=[item.pk])
         response = self.client.get(preview)
         self.assertEqual(response.status_code, 200)
-        response.close()
+        self.assertTrue(b"".join(response.streaming_content))
 
         self.assertEqual(self.client.post(self.edit_url, {"action": "withdraw"}).status_code, 302)
         item.refresh_from_db()
