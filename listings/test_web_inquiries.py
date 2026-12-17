@@ -11,6 +11,7 @@ from .models import WebInquiry
 class WebInquiryTests(TestCase):
     def test_delivery_is_authenticated_idempotent_and_visible_to_managers(self):
         manager = get_user_model().objects.create_user(username="manager-inbox", role="manager")
+        admin = get_user_model().objects.create_user(username="admin-inbox", role="admin")
         agent = get_user_model().objects.create_user(username="agent-inbox", role="agent")
         endpoint = reverse("receive_web_inquiry")
         inbox = reverse("listing_web_inquiries")
@@ -33,7 +34,11 @@ class WebInquiryTests(TestCase):
         self.client.force_login(agent)
         self.assertNotContains(self.client.get(inbox), inquiry.name)
         self.assertEqual(self.client.get(detail).status_code, 404)
-        self.client.force_login(manager)
+        for user in (admin, manager):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                self.assertContains(self.client.get(reverse("listing_list")), f'href="{inbox}"')
+                self.assertContains(self.client.get(inbox), inquiry.name)
         self.assertContains(self.client.get(inbox, {"referencia": "SG-ABCDEF01"}), inquiry.name)
         self.assertNotContains(self.client.get(inbox, {"referencia": "SG-00000000"}), inquiry.name)
         self.assertContains(self.client.get(detail), inquiry.message)
