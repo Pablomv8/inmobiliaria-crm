@@ -250,6 +250,8 @@ class WebInquiry(models.Model):
         SELL = "sell", "Vender un inmueble"
         OWNER = "owner", "Alquilar mi inmueble"
         VISIT = "visit", "Visitar un inmueble"
+        INHERITANCE = "inheritance", "Tramitar una herencia"
+        FINANCE = "finance", "Asesoramiento financiero"
 
     class Status(models.TextChoices):
         NEW = "new", "Nueva"

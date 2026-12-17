@@ -42,8 +42,7 @@ class WebCatalogTests(TestCase):
 
     def payload(self, **changes):
         return {"title": "Casa de prueba", "description": "Descripción pública", "city": "Arcos de la Frontera",
-                "area_name": "Centro", "price": "230000", "cover": sample_photo(),
-                "photos-TOTAL_FORMS": "2", "photos-INITIAL_FORMS": "0", **changes}
+                "area_name": "Centro", "price": "230000", "cover": sample_photo(), **changes}
 
     def test_draft_publish_and_withdraw_only_exposes_public_data(self):
         self.client.force_login(self.manager)
@@ -58,16 +57,16 @@ class WebCatalogTests(TestCase):
         self.assertEqual(self.client.get(cover).status_code, 404)
 
         self.client.force_login(self.manager)
-        response = self.client.post(self.edit_url, self.payload(**{
-            "is_published": "on", "photos-0-image": sample_photo(), "photos-0-caption": "Patio",
-        }))
+        response = self.client.post(
+            self.edit_url, self.payload(is_published="on", gallery_images=[sample_photo()]),
+        )
         self.assertEqual(response.status_code, 302)
         self.client.logout()
         response = self.client.get(self.catalog_url)
         row, = response.json()["publications"]
         self.assertEqual(row["price"], "230000.00")
         self.assertEqual(row["cover"], cover)
-        self.assertEqual(row["photos"][0]["caption"], "Patio")
+        self.assertEqual(row["photos"][0]["caption"], "")
         for secret in ("PRIVATE-STREET", "PRIVATE-NOTES", "227000", "228000", "229000", "owner", "listing_id"):
             self.assertNotContains(response, secret)
         for url in (cover, row["photos"][0]["url"]):
@@ -102,6 +101,34 @@ class WebCatalogTests(TestCase):
             Listing.objects.filter(pk=self.listing.pk).update(**changes)
             self.assertEqual(self.client.get(self.catalog_url).json()["publications"], [])
             self.assertEqual(self.client.get(image).status_code, 404)
+
+    def test_gallery_limit_and_replacement_in_one_save(self):
+        self.client.force_login(self.manager)
+        editor = self.client.get(self.edit_url)
+        self.assertContains(editor, 'name="gallery_images"')
+        self.assertContains(editor, "multiple")
+        self.assertNotContains(editor, "Texto alternativo")
+
+        payload = self.payload(is_published="on", gallery_images=[sample_photo() for _ in range(17)])
+        self.assertEqual(self.client.post(self.edit_url, payload).status_code, 302)
+        item = WebPublication.objects.get(listing=self.listing)
+        saved_photos = list(item.photos.all())
+        self.assertEqual(len(saved_photos), 17)
+        item.photos.filter(pk=saved_photos[1].pk).update(caption="Patio")
+
+        payload = self.payload(is_published="on")
+        payload.pop("cover")
+        payload["gallery_images"] = [sample_photo()]
+        response = self.client.post(self.edit_url, payload)
+        self.assertTrue(response.context["form"].errors.get("gallery_images"))
+        self.assertEqual(item.photos.count(), 17)
+
+        payload["gallery_images"] = [sample_photo()]
+        payload["remove_photos"] = [str(saved_photos[0].pk)]
+        self.assertEqual(self.client.post(self.edit_url, payload).status_code, 302)
+        self.assertEqual(item.photos.count(), 17)
+        self.assertFalse(item.photos.filter(pk=saved_photos[0].pk).exists())
+        self.assertEqual(item.photos.get(pk=saved_photos[1].pk).caption, "Patio")
 
     def test_agent_can_manage_only_assigned_publications(self):
         url = reverse("listing_web_publications")

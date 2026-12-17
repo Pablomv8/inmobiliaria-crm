@@ -21,7 +21,7 @@
   <div class="we-layout">
     <form id="web-publication-form" method="post" enctype="multipart/form-data" class="we-form">
       {% csrf_token %}
-      {% if form.errors or photos.total_error_count %}
+      {% if form.errors %}
         <p class="we-alert" role="alert">Revisa los campos indicados antes de guardar. Si habías elegido fotos nuevas, vuelve a seleccionarlas.</p>
       {% endif %}
       {{ form.non_field_errors }}
@@ -39,28 +39,30 @@
 
       <section class="we-panel" aria-labelledby="web-photos">
         <h2 id="web-photos">Fotografías</h2>
-        <p>La portada aparece en el catálogo. Puedes añadir hasta doce imágenes adicionales a la galería.</p>
+        <p>Una portada y hasta {{ gallery_photo_limit }} fotos de galería.</p>
         <div class="we-upload">
           {% if saved.cover %}<img class="we-thumb" src="{% url 'listing_web_cover_preview' saved.pk %}" width="144" height="96" alt="Portada guardada">{% endif %}
           {% include "listings/_web_field.html" with field=form.cover hint="JPG, PNG o WebP · hasta 8 MB por imagen." %}
         </div>
-        {{ photos.management_form }}
-        {{ photos.non_form_errors }}
-        <div class="we-gallery">
-          {% for photo in photos %}
-            <fieldset class="we-photo">
-              <legend>{% if photo.initial.image %}Foto guardada{% else %}Añadir foto{% endif %}</legend>
-              {% for hidden in photo.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
-              {% if saved and photo.initial.image %}
-                <img class="we-thumb" src="{% url 'listing_web_photo_preview' saved.pk photo.instance.pk %}" width="144" height="96" loading="lazy" alt="Foto de galería">
-              {% endif %}
-              {{ photo.non_field_errors }}
-              {% include "listings/_web_field.html" with field=photo.image %}
-              {% include "listings/_web_field.html" with field=photo.caption hint="Describe lo que se ve en la foto." %}
-              {% if photo.initial.image %}<label class="we-check">{{ photo.DELETE }} <span>Quitar esta foto</span></label>{% endif %}
-            </fieldset>
-          {% endfor %}
+        <div class="we-upload">
+          {% include "listings/_web_field.html" with field=form.gallery_images hint="Puedes seleccionar varias a la vez. JPG, PNG o WebP · hasta 8 MB por imagen." %}
         </div>
+        {{ form.remove_photos.errors }}
+        {% if photos %}
+          <div class="we-gallery" aria-label="Fotos guardadas">
+            {% for photo in photos %}
+              <div class="we-photo">
+                <img class="we-thumb" src="{% url 'listing_web_photo_preview' saved.pk photo.pk %}" width="144" height="96" loading="lazy" alt="{{ photo.caption|default:'Foto de galería' }}">
+                {% with photo_id=photo.pk|stringformat:"s" %}
+                  <label class="we-check">
+                    <input type="checkbox" name="{{ form.remove_photos.html_name }}" value="{{ photo_id }}"{% if photo_id in form.remove_photos.value %} checked{% endif %}>
+                    <span>Quitar foto {{ forloop.counter }}</span>
+                  </label>
+                {% endwith %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
       </section>
 
       <section class="we-panel" aria-labelledby="web-visibility">

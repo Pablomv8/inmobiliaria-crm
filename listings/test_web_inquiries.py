@@ -9,6 +9,26 @@ from .models import WebInquiry
 
 @override_settings(CRM_WEB_INQUIRY_TOKEN="local-test-inquiry-token-" + "x" * 24)
 class WebInquiryTests(TestCase):
+    def test_receives_and_displays_new_service_interests(self):
+        manager = get_user_model().objects.create_user(username="service-inbox", role="manager")
+        endpoint = reverse("receive_web_inquiry")
+        self.client.force_login(manager)
+        for interest, label in (("inheritance", "Tramitar una herencia"), ("finance", "Asesoramiento financiero")):
+            with self.subTest(interest=interest):
+                submission_id = uuid4()
+                response = self.client.post(
+                    endpoint,
+                    {
+                        "submission_id": str(submission_id), "name": "Persona interesada",
+                        "email": "persona@example.org", "interest": interest,
+                        "message": "Me gustaría saber más.", "privacy_version": "a" * 64,
+                    },
+                    content_type="application/json",
+                    headers={"Authorization": "Bearer local-test-inquiry-token-" + "x" * 24},
+                )
+                self.assertEqual(response.status_code, 201)
+                self.assertContains(self.client.get(reverse("listing_web_inquiry_detail", args=[submission_id])), label)
+
     def test_delivery_is_authenticated_idempotent_and_visible_to_managers(self):
         manager = get_user_model().objects.create_user(username="manager-inbox", role="manager")
         admin = get_user_model().objects.create_user(username="admin-inbox", role="admin")

@@ -20,6 +20,9 @@ from users.permissions import scope_to_user
 from .models import Listing, WebPublication, WebPublicationPhoto, available_listings
 
 
+GALLERY_PHOTO_LIMIT = 17
+
+
 def public_jpeg(upload):
     if not isinstance(upload, UploadedFile):
         return upload
@@ -36,11 +39,27 @@ def public_jpeg(upload):
     return SimpleUploadedFile("foto-publica.jpg", output.getvalue(), "image/jpeg")
 
 
+class MultiplePhotoInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
 class PublicationForm(forms.ModelForm):
+    gallery_images = forms.Field(
+        label="Seleccionar fotos de galería",
+        required=False,
+        widget=MultiplePhotoInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+    remove_photos = forms.ModelMultipleChoiceField(queryset=WebPublicationPhoto.objects.none(), required=False)
+
     class Meta:
         model = WebPublication
         fields = ("title", "description", "price", "city", "area_name", "cover", "featured", "is_published")
         widgets = {"description": forms.Textarea(attrs={"rows": 5}), "cover": forms.FileInput}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance._state.adding:
+            self.fields["remove_photos"].queryset = self.instance.photos.all()
 
     def clean_cover(self):
         return public_jpeg(self.cleaned_data.get("cover"))
@@ -52,21 +71,17 @@ class PublicationForm(forms.ModelForm):
                 self.add_error("cover", "Añade una foto de portada antes de publicar.")
             if not available_listings().filter(pk=self.instance.listing_id).exists():
                 self.add_error("is_published", "Solo puedes publicar encargos activos y vigentes de inmuebles disponibles.")
+        if "gallery_images" in data and "remove_photos" in data:
+            uploads = data["gallery_images"] or []
+            saved_count = self.fields["remove_photos"].queryset.count() - len(data["remove_photos"])
+            if saved_count + len(uploads) > GALLERY_PHOTO_LIMIT:
+                self.add_error("gallery_images", f"Puedes guardar hasta {GALLERY_PHOTO_LIMIT} fotos de galería.")
+            else:
+                try:
+                    data["gallery_images"] = [public_jpeg(upload) for upload in uploads]
+                except ValidationError as error:
+                    self.add_error("gallery_images", error)
         return data
-
-
-class PhotoForm(forms.ModelForm):
-    class Meta:
-        widgets = {"image": forms.FileInput}
-
-    def clean_image(self):
-        return public_jpeg(self.cleaned_data.get("image"))
-
-
-PhotoFormSet = forms.inlineformset_factory(
-    WebPublication, WebPublicationPhoto, form=PhotoForm, fields=("image", "caption"),
-    extra=2, max_num=12, validate_max=True, absolute_max=24,
-)
 
 
 PUBLICATION_FILTERS = {
@@ -140,16 +155,16 @@ def edit_publication(request, listing_id):
             return redirect("listing_detail", listing_id=listing.pk)
         args = (request.POST, request.FILES) if request.method == "POST" else ()
         form = PublicationForm(*args, instance=publication)
-        photos = PhotoFormSet(*args, instance=publication, prefix="photos")
-        if request.method == "POST":
-            form_valid, photos_valid = form.is_valid(), photos.is_valid()
-            if form_valid and photos_valid:
-                form.save()
-                photos.save()
-                messages.success(request, "Anuncio publicado." if publication.is_published else "Borrador guardado.")
-                return redirect("listing_detail", listing_id=listing.pk)
+        if request.method == "POST" and form.is_valid():
+            form.save()
+            form.cleaned_data["remove_photos"].delete()
+            for image in form.cleaned_data["gallery_images"]:
+                publication.photos.create(image=image)
+            messages.success(request, "Anuncio publicado." if publication.is_published else "Borrador guardado.")
+            return redirect("listing_detail", listing_id=listing.pk)
     return render(request, "listings/web_publication.html", {
-        "form": form, "photos": photos, "listing": listing, "saved": saved,
+        "form": form, "photos": saved.photos.all() if saved else (), "listing": listing, "saved": saved,
+        "gallery_photo_limit": GALLERY_PHOTO_LIMIT,
         "was_published": was_published, "visible_online": visible_online,
     })
 
